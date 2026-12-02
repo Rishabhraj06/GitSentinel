@@ -64,14 +64,14 @@ Every developer makes mistakes before pushing code:
 ## 🚀 Key Capabilities
 
 ### 1. 🔍 Secret & Sensitive File Scanner
-Scans your staged files or repository for high-entropy tokens and credentials:
+Scans your working tree or only staged git files (`--staged`) for known credentials, embedded URL tokens, and high-entropy secrets:
 - Google Gemini API Keys (`AIzaSy...`)
-- OpenAI / Anthropic Keys (`sk-...`)
+- OpenAI / Anthropic Keys (`sk-...`, `sk-ant-...`)
 - AWS Access Keys (`AKIA...`)
-- GitHub Personal Access Tokens (`ghp_...`, `github_pat_...`)
-- Stripe / Slack / Cloud Secret assignments
-- Private cryptographic keys (`.pem`, `id_rsa`)
-- Unprotected `.env` environments
+- GitHub Tokens (`ghp_...`, `gho_...`, `ghu_...`, `ghs_...`, `ghr_...`, `github_pat_...`)
+- Stripe / Slack / Cloud Secret assignments & Embedded URL credentials (`https://user:token@...`)
+- **Shannon Entropy Secret Detector** for unknown high-entropy signing keys & bearer tokens
+- Private cryptographic keys (`.pem`, `id_rsa`) & unprotected `.env` files
 
 ### 2. 🩺 Repository Health Doctor (`gitsentinel doctor`)
 Runs a comprehensive diagnostic check:
@@ -109,22 +109,23 @@ pip install -e .
 
 | Command | Action |
 | :--- | :--- |
-| `gitsentinel scan` | Scans working tree for API keys, passwords, and bloat |
-| `gitsentinel scan --fail-on-critical` | Non-zero exit code if critical leaks found (CI/CD ready) |
+| `gitsentinel scan` | Scans working tree for API keys, high-entropy secrets, and bloat |
+| `gitsentinel scan --staged --fail-on-critical` | Scans only git-staged files and exits non-zero on critical leaks |
+| `gitsentinel scan --json` | Emits structured JSON findings for CI/CD pipelines |
 | `gitsentinel doctor` | Evaluates repository hygiene and gives a 0-100 health score |
 | `gitsentinel commit` | Analyzes diff and proposes conventional commit title & bullets |
 | `gitsentinel commit --auto` | Automatically executes git commit with generated message |
-| `gitsentinel install-hook` | Installs automatic pre-commit safety gate |
+| `gitsentinel install-hook` | Installs automatic `--staged` pre-commit safety gate |
 
 ---
 
 ## 🧪 Verification & Unit Tests
 
-GitSentinel comes with an automated Pytest test suite covering all security detectors, AST parsers, and diagnostic engines:
+GitSentinel comes with an automated Pytest test suite covering all security detectors, Shannon entropy checks, staged scanning, AST parsers, and diagnostic engines:
 
 ```bash
 python -m pytest tests/ -v
-# 9 passed in 0.38s (100% test pass rate)
+# 11 passed
 ```
 
 ---

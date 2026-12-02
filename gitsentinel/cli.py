@@ -1,8 +1,10 @@
 """Command Line Interface for GitSentinel."""
 
 import sys
+import json
 import argparse
 import subprocess
+from dataclasses import asdict
 from pathlib import Path
 
 from gitsentinel import __version__
@@ -21,7 +23,7 @@ RESET = "\033[0m"
 
 
 def print_banner():
-    banner = f"""{CYAN}{BOLD}
+    banner = rf"""{CYAN}{BOLD}
    ____ _ _   ____             _   _            _ 
   / ___(_) |_/ ___|  ___ _ __ | |_(_)_ __   ___| |
  | |  _| | __\___ \ / _ \ '_ \| __| | '_ \ / _ \ |
@@ -35,19 +37,23 @@ def print_banner():
 def cmd_scan(args):
     target = Path(args.path).resolve()
     scanner = SecurityScanner(target)
-    print(f"{BOLD}🔍 Scanning directory:{RESET} {target}\n")
+    findings = scanner.scan_staged() if args.staged else scanner.scan_path()
+    critical_count = sum(1 for f in findings if f.severity == "CRITICAL")
 
-    findings = scanner.scan_path()
+    if args.json:
+        print(json.dumps([asdict(f) for f in findings], indent=2))
+        return 1 if args.fail_on_critical and critical_count > 0 else 0
+
+    mode_label = "staged files in" if args.staged else "directory"
+    print(f"{BOLD}🔍 Scanning {mode_label}:{RESET} {target}\n")
 
     if not findings:
         print(f"{GREEN}✅ No security leaks, bloat, or critical code smells found. Clean repo!{RESET}\n")
         return 0
 
-    critical_count = 0
     print(f"{BOLD}Found {len(findings)} item(s):{RESET}\n")
     for idx, f in enumerate(findings, 1):
         if f.severity == "CRITICAL":
-            critical_count += 1
             color = RED
             badge = "🚨 CRITICAL"
         elif f.severity == "HIGH":
@@ -150,8 +156,10 @@ def main():
     subparsers = parser.add_subparsers(dest="command")
 
     # scan command
-    p_scan = subparsers.add_parser("scan", help="Scan directory for secrets, bloat, and code smells")
+    p_scan = subparsers.add_parser("scan", help="Scan directory or staged git files for secrets, bloat, and code smells")
     p_scan.add_argument("path", nargs="?", default=".", help="Target path to scan (default: current directory)")
+    p_scan.add_argument("--staged", action="store_true", help="Scan only git-staged added/modified files")
+    p_scan.add_argument("--json", action="store_true", help="Emit findings as machine-readable JSON")
     p_scan.add_argument("--fail-on-critical", action="store_true", help="Exit with non-zero status if critical secrets found")
 
     # commit command
